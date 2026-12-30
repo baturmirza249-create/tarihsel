@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1695: İltizamdan Malikâneye Geçişin Mantığı</title>
+    <style>
+        /* --- Temel Renk Paleti ve Değişkenler --- */
+        :root {
+            --bg-parchment: #FBF8F1;
+            --bg-card: #FFFFFF;
+            --bg-soft: #F3EDE0;
+            --ink-navy: #1E293B;
+            --ink-muted: #475569;
+            --accent-burgundy: #7F1D1D;
+            --accent-burgundy-hover: #991B1B;
+            --accent-gold: #B45309;
+            --accent-gold-light: #FEF3C7;
+            --accent-green: #15803D;
+            --accent-green-light: #DCFCE7;
+            --border-color: #E2D9C8;
+            --shadow-sm: 0 2px 6px rgba(30, 41, 59, 0.06);
+            --shadow-md: 0 8px 24px rgba(30, 41, 59, 0.09);
+            --radius: 14px;
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* --- Genel Sıfırlama ve Tipografi --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-parchment);
+            color: var(--ink-navy);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px;
+        }
+
+        /* --- Üst İlerleme Çubuğu (Progress Bar) --- */
+        .top-bar {
+            width: 100%;
+            max-width: 820px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 14px 20px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-sm);
+            display: none; /* Giriş ekranında gizli */
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .top-bar.visible {
+            display: flex;
+        }
+
+        .top-bar-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+        }
+
+        .participant-badge {
+            background: var(--bg-soft);
+            color: var(--ink-navy);
+            padding: 2px 10px;
+            border-radius: 99px;
+            font-size: 0.82rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-soft);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-burgundy), var(--accent-gold));
+            border-radius: 99px;
+            transition: width 0.5s ease;
+        }
+
+        /* --- Ana Uygulama Konteyneri --- */
+        .app-container {
+            width: 100%;
+            max-width: 820px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-md);
+            padding: 32px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        @media (max-width: 600px) {
+            .app-container {
+                padding: 20px 18px;
+            }
+        }
+
+        /* --- Adım Görünürlükleri ve Animasyonlar --- */
+        .step-section {
+            display: none;
+            animation: fadeIn 0.45s ease forwards;
+        }
+
+        .step-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Başlıklar --- */
+        .eyebrow {
+            display: inline-block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent-gold);
+            background: var(--accent-gold-light);
+            padding: 4px 12px;
+            border-radius: 99px;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 2rem;
+            line-height: 1.25;
+            color: var(--ink-navy);
+            margin-bottom: 12px;
+        }
+
+        h2 {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 1.5rem;
+            color: var(--accent-burgundy);
+            margin-bottom: 10px;
+        }
+
+        .lead {
+            font-size: 1.05rem;
+            color: var(--ink-muted);
+            margin-bottom: 24px;
+        }
+
+        /* --- Butonlar --- */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            transition: var(--transition);
+            min-height: 48px;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-burgundy);
+            color: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(127, 29, 29, 0.25);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: var(--accent-burgundy-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled {
+            background-color: #CBD5E1;
+            color: #64748B;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background-color: var(--bg-soft);
+            color: var(--ink-navy);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background-color: #E8E0CF;
+        }
+
+        .nav-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+            gap: 12px;
+        }
+
+        /* --- Giriş Ekranı --- */
+        .intro-box {
+            text-align: center;
+            padding: 16px 0;
+        }
+
+        .code-input-group {
+            max-width: 300px;
+            margin: 24px auto;
+            text-align: left;
+        }
+
+        .code-input-group label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--ink-navy);
+        }
+
+        .code-input-group input {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 1rem;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            background: var(--bg-parchment);
+            color: var(--ink-navy);
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .code-input-group input:focus {
+            border-color: var(--accent-burgundy);
+            background: #FFFFFF;
+        }
+
+        .privacy-note {
+            font-size: 0.85rem;
+            color: var(--ink-muted);
+            background: var(--bg-soft);
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: inline-block;
+        }
+
+        /* --- ADIM 1: Tıklanabilir Kriz Kartları --- */
+        .crisis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .flip-card {
+            background: var(--bg-soft);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 22px;
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: left;
+            position: relative;
+        }
+
+        .flip-card:hover {
+            border-color: var(--accent-gold);
+            transform: translateY(-2px);
+        }
+
+        .flip-card.opened {
+            background: #FFFFFF;
+            border-color: var(--accent-burgundy);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            font-weight: 700;
+            font-size: 1.15rem;
+            color: var(--ink-navy);
+        }
+
+        .card-status {
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 99px;
+            background: #E2D9C8;
+            color: var(--ink-navy);
+        }
+
+        .flip-card.opened .card-status {
+            background: var(--accent-green-light);
+            color: var(--accent-green);
+        }
+
+        .card-prompt {
+            font-size: 0.92rem;
+            color: var(--ink-muted);
+        }
+
+        .card-detail {
+            display: none;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--border-color);
+            font-size: 0.98rem;
+            color: var(--ink-navy);
+        }
+
+        .flip-card.opened .card-detail {
+            display: block;
+        }
+
+        .flip-card.opened .card-prompt {
+            display: none;
+        }
+
+        /* --- Özet Kutusu --- */
+        .summary-callout {
+            background: var(--accent-gold-light);
+            border-left: 5px solid var(--accent-gold);
+            padding: 16px 20px;
+            border-radius: 0 10px 10px 0;
+            margin-top: 16px;
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .summary-callout.visible {
+            display: block;
+        }
+
+        .summary-callout strong {
+            color: var(--accent-burgundy);
+        }
+
+        /* --- ADIM 2: Simülasyon --- */
+        .role-banner {
+            background: var(--bg-soft);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin-bottom: 18px;
+            font-size: 0.96rem;
+        }
+
+        .sim-choices {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .choice-btn {
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: left;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .choice-btn:hover {
+            border-color: var(--accent-burgundy);
+            background: var(--bg-parchment);
+        }
+
+        .choice-btn.selected {
+            border-color: var(--accent-burgundy);
+            background: #FEF2F2;
+        }
+
+        .choice-btn.selected-good {
+            border-color: var(--accent-green);
+            background: var(--accent-green-light);
+        }
+
+        .choice-title {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--ink-navy);
+        }
+
+        .choice-desc {
+            font-size: 0.88rem;
+            color: var(--ink-muted);
+        }
+
+        /* --- Dinamik Grafik Çubukları --- */
+        .chart-panel {
+            background: var(--bg-parchment);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .bar-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .bar-label-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+
+        .bar-track {
+            width: 100%;
+            height: 18px;
+            background: #E2D9C8;
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s ease;
+        }
+
+        .sim-explanation {
+            margin-top: 16px;
+            padding: 14px 18px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .sim-explanation.visible {
+            display: block;
+        }
+
+        .sim-explanation.warn {
+            background: #FEE2E2;
+            border-left: 4px solid var(--accent-burgundy);
+            color: #450A0A;
+        }
+
+        .sim-explanation.info {
+            background: var(--accent-green-light);
+            border-left: 4px solid var(--accent-green);
+            color: #052E16;
+        }
+
+        /* --- ADIM 3: Karşılaştırma Kartları ve Tooltip --- */
+        .compare-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .compare-card {
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            background: var(--bg-card);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .compare-card:hover {
+            border-color: var(--accent-gold);
+        }
+
+        .compare-card.active-compare {
+            border-color: var(--accent-burgundy);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .compare-card h3 {
+            font-family: Georgia, serif;
+            font-size: 1.25rem;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--bg-soft);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .badge-old {
+            font-family: system-ui, sans-serif;
+            font-size: 0.72rem;
+            background: var(--bg-soft);
+            color: var(--ink-muted);
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+
+        .badge-new {
+            font-family: system-ui, sans-serif;
+            font-size: 0.72rem;
+            background: var(--accent-burgundy);
+            color: #FFFFFF;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+
+        .compare-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.94rem;
+        }
+
+        .compare-list li strong {
+            color: var(--accent-burgundy);
+        }
+
+        /* Tooltip Bilgi Kutusu */
+        .tooltip-trigger {
+            border-bottom: 2px dotted var(--accent-gold);
+            color: var(--accent-gold);
+            font-weight: 700;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .concept-box {
+            background: var(--bg-soft);
+            border: 1px solid var(--accent-gold);
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-size: 0.92rem;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .concept-box.visible {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .practice-note {
+            margin-top: 16px;
+            background: var(--bg-parchment);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px 18px;
+            font-size: 0.93rem;
+        }
+
+        /* --- ADIM 4: Neden-Sonuç Zinciri Tamamlama --- */
+        .chain-slots {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        .chain-slot {
+            background: var(--bg-soft);
+            border: 2px dashed #B8AD9A;
+            border-radius: 12px;
+            min-height: 84px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--ink-muted);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .chain-slot.filled {
+            background: #FFFFFF;
+            border-style: solid;
+            border-color: var(--accent-burgundy);
+            color: var(--ink-navy);
+            font-weight: 600;
+        }
+
+        .chain-slot.correct {
+            background: var(--accent-green-light);
+            border-color: var(--accent-green);
+            color: #064E3B;
+        }
+
+        .chain-slot-num {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent-gold);
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+
+        .chain-pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .pool-item {
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-size: 0.94rem;
+            font-weight: 600;
+            color: var(--ink-navy);
+            cursor: pointer;
+            transition: var(--transition);
+            user-select: none;
+        }
+
+        .pool-item:hover:not(.used) {
+            border-color: var(--accent-gold);
+            background: var(--accent-gold-light);
+        }
+
+        .pool-item.used {
+            opacity: 0.4;
+            cursor: default;
+            text-decoration: line-through;
+        }
+
+        .chain-feedback {
+            padding: 14px 18px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .chain-feedback.visible {
+            display: block;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .chain-feedback.error {
+            background: #FEE2E2;
+            color: #7F1D1D;
+            border-left: 4px solid var(--accent-burgundy);
+        }
+
+        .chain-feedback.success {
+            background: var(--accent-green-light);
+            color: #14532D;
+            border-left: 4px solid var(--accent-green);
+        }
+
+        /* --- Tamamlandı Ekranı --- */
+        .finish-card {
+            text-align: center;
+            padding: 20px 10px;
+        }
+
+        .finish-icon {
+            width: 68px;
+            height: 68px;
+            background: var(--accent-green-light);
+            color: var(--accent-green);
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 16px;
+        }
+
+        .final-summary-list {
+            text-align: left;
+            background: var(--bg-soft);
+            border-radius: 12px;
+            padding: 18px 22px;
+            margin: 20px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.95rem;
+        }
+
+        /* --- Sesli Anlatıcı Kontrol Çubuğu --- */
+        .audio-bar {
+            width: 100%;
+            max-width: 820px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 10px 16px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .audio-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--ink-navy);
+        }
+
+        .sound-wave {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 16px;
+            width: 18px;
+        }
+
+        .sound-wave span {
+            display: block;
+            width: 3px;
+            height: 4px;
+            background-color: var(--accent-gold);
+            border-radius: 99px;
+            transition: height 0.2s ease;
+        }
+
+        .audio-bar.speaking .sound-wave span {
+            animation: wavePulse 0.9s infinite ease-in-out;
+        }
+
+        .audio-bar.speaking .sound-wave span:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .audio-bar.speaking .sound-wave span:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        @keyframes wavePulse {
+            0%, 100% { height: 4px; }
+            50% { height: 15px; }
+        }
+
+        .audio-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .audio-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-soft);
+            color: var(--ink-navy);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .audio-btn:hover:not(:disabled) {
+            background: #E8E0CF;
+            border-color: var(--accent-gold);
+        }
+
+        .audio-btn.primary-audio {
+            background: var(--accent-burgundy);
+            color: #FFFFFF;
+            border-color: var(--accent-burgundy);
+        }
+
+        .audio-btn.primary-audio:hover:not(:disabled) {
+            background: var(--accent-burgundy-hover);
+        }
+
+        .audio-btn.active-toggle {
+            background: var(--accent-gold-light);
+            border-color: var(--accent-gold);
+            color: #78350F;
+        }
+
+        .voice-select {
+            font-size: 0.8rem;
+            padding: 5px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-parchment);
+            color: var(--ink-navy);
+            max-width: 170px;
+            display: none;
+        }
+
+        .audio-note {
+            width: 100%;
+            font-size: 0.78rem;
+            color: var(--ink-muted);
+            display: none;
+        }
+
+        .audio-note.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Üst İlerleme Çubuğu -->
+    <header class="top-bar" id="topBar" aria-label="İlerleme Durumu">
+        <div class="top-bar-info">
+            <span id="stepLabel">Adım 1 / 4</span>
+            <span class="participant-badge" id="participantDisplay">Katılımcı</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </header>
+
+    <!-- Sesli Anlatıcı Kontrol Çubuğu -->
+    <div class="audio-bar" id="audioBar" role="region" aria-label="Sesli Anlatım Kontrolleri">
+        <div class="audio-brand">
+            <div class="sound-wave" aria-hidden="true">
+                <span></span><span></span><span></span>
+            </div>
+            <span>Sesli Anlatım (adim1.mp3)</span>
+        </div>
+
+        <div class="audio-controls">
+            <button type="button" class="audio-btn primary-audio" id="btnPlayPause" onclick="togglePlayPause()">
+                ▶ Dinle
+            </button>
+            <button type="button" class="audio-btn" id="btnReplay" onclick="replayNarration()">
+                ↺ Baştan Dinle
+            </button>
+            <button type="button" class="audio-btn" id="btnMute" onclick="toggleMute()">
+                🔊 Ses Açık
+            </button>
+            <button type="button" class="audio-btn" id="btnAutoPlay" onclick="toggleAutoPlay()">
+                Otomatik Oku: Açık
+            </button>
+        </div>
+
+        <div class="audio-note" id="audioNote"></div>
+    </div>
+
+    <!-- Tüm sunum boyunca kullanılacak tek ses dosyası (HTML ile aynı klasörde adim1.mp3 olmalı) -->
+    <audio id="presentationAudio" src="adim1.mp3" preload="auto"></audio>
+
+    <main class="app-container">
+
+        <!-- 0. GİRİŞ / KATILIM EKRANI -->
+        <section class="step-section active" id="step0">
+            <div class="intro-box">
+                <span class="eyebrow">Osmanlı Mali Tarihi • Etkileşimli Modül</span>
+                <h1>1695: İltizamdan Malikâneye Geçişin Mantığı</h1>
+                <p class="lead">
+                    Bu kısa ve etkileşimli modülde, Osmanlı Devleti'nin 1695 yılında neden kısa süreli 
+                    <strong>iltizam</strong> sisteminden ömür boyu <strong>malikâne</strong> sistemine geçtiğini 
+                    adım adım inceleyeceğiz.
+                </p>
+
+                <div class="code-input-group">
+                    <label for="participantCode">Katılımcı Kodu (İsteğe Bağlı)</label>
+                    <input type="text" id="participantCode" placeholder="Örn: A-12" maxlength="16" autocomplete="off">
+                </div>
+
+                <button class="btn btn-primary" onclick="startModule()">
+                    Modüle Başla →
+                </button>
+
+                <div>
+                    <p class="privacy-note">
+                        🔒 <strong>Gizlilik Notu:</strong> Bu çalışma tamamen anonimdir; adınız veya soyadınız istenmez.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 1. ADIM: XVII. YÜZYIL SONUNDA MALİ KRİZ -->
+        <section class="step-section" id="step1">
+            <span class="eyebrow">Adım 1 / 4 • Tarihsel Bağlam</span>
+            <h2>XVII. Yüzyıl Sonunda Mali Kriz</h2>
+            <p class="lead">
+                1695 yılındaki kararı anlamak için önce hazinenin neden zorlandığına bakalım. 
+                Aşağıdaki <strong>iki karta da tıklayarak</strong> krizin temel nedenlerini açın.
+            </p>
+
+            <div class="crisis-grid">
+                <button type="button" class="flip-card" id="cardExpense" onclick="openCrisisCard('expense')">
+                    <div class="card-header">
+                        <span class="card-title">Giderlerin Artışı</span>
+                        <span class="card-status" id="statusExpense">Tıkla</span>
+                    </div>
+                    <p class="card-prompt">Hazine giderlerini büyük ölçüde artıran etkeni görmek için dokunun.</p>
+                    <div class="card-detail">
+                        <strong>Yoğunlaşan ve uzun süren savaşlar</strong>, Osmanlı hazinesinin harcamalarını 
+                        hızla artırarak acil nakit ihtiyacını doğurdu.
+                    </div>
+                </button>
+
+                <button type="button" class="flip-card" id="cardIncome" onclick="openCrisisCard('income')">
+                    <div class="card-header">
+                        <span class="card-title">Gelirlerin Azalışı</span>
+                        <span class="card-status" id="statusIncome">Tıkla</span>
+                    </div>
+                    <p class="card-prompt">Hazine gelirlerini azaltan gelişmeyi görmek için dokunun.</p>
+                    <div class="card-detail">
+                        Aynı dönemde <strong>gelir getiren bazı bölgelerin elden çıkması</strong>, 
+                        devletin düzenli vergi tabanını daralttı.
+                    </div>
+                </button>
+            </div>
+
+            <div class="summary-callout" id="crisisSummary">
+                <strong>Neden → Sonuç Özeti:</strong> Uzun süren savaşların yarattığı ağır giderler ile 
+                elden çıkan bölgeler nedeniyle azalan gelirler birleşince, hazinede ciddi bir 
+                <strong>nakit açığı</strong> ortaya çıktı. Devlet, hem acil peşin gelir hem de sürdürülebilir 
+                vergi kaynağı aramak zorunda kaldı.
+            </div>
+
+            <div class="nav-actions">
+                <button class="btn btn-secondary" onclick="goToStep(0)">← Giriş</button>
+                <button class="btn btn-primary" id="nextFromStep1" onclick="goToStep(2)" disabled>
+                    Sonraki Adım: Simülasyon →
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. ADIM: KISA SÜRELİ İLTİZAM SİMÜLASYONU -->
+        <section class="step-section" id="step2">
+            <span class="eyebrow">Adım 2 / 4 • Karar Simülasyonu</span>
+            <h2>Kısa Süreli İltizam Simülasyonu (1–3 Yıllık)</h2>
+            
+            <div class="role-banner">
+                <strong>Rolünüz (Mültezim):</strong> Bir vergi birimini yalnızca <strong>1–3 yıllığına</strong> 
+                işletmek için devlete peşin ödeme yaptınız. Süreniz kısa olduğu için verdiğiniz parayı ve 
+                kârınızı bu dar zamanda geri kazanmak istiyorsunuz. <em>Nasıl davranırsınız?</em>
+            </div>
+
+            <div class="sim-choices">
+                <button type="button" class="choice-btn" id="choiceHarsh" onclick="runSimulation('harsh')">
+                    <span class="choice-title">A) Ağır vergi toplayıp peşini hemen kurtar</span>
+                    <span class="choice-desc">Kısa sürede yüksek vergi baskısıyla ödediğin parayı hızla çıkar.</span>
+                </button>
+                <button type="button" class="choice-btn" id="choiceSupport" onclick="runSimulation('support')">
+                    <span class="choice-title">B) Üreticiye destek ol</span>
+                    <span class="choice-desc">Uzun vadeli verim için üreticiyi koru ve aşırı vergi yükleme.</span>
+                </button>
+            </div>
+
+            <div class="chart-panel" aria-live="polite">
+                <div class="bar-row">
+                    <div class="bar-label-row">
+                        <span>Mültezimin Kısa Vadeli Kârı</span>
+                        <span id="valProfit">%50</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill" id="barProfit" style="width: 50%; background-color: #B45309;"></div>
+                    </div>
+                </div>
+
+                <div class="bar-row">
+                    <div class="bar-label-row">
+                        <span>Üretici / Üretim Kapasitesi</span>
+                        <span id="valProd">%50</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill" id="barProd" style="width: 50%; background-color: #1E293B;"></div>
+                    </div>
+                </div>
+
+                <div class="bar-row">
+                    <div class="bar-label-row">
+                        <span>Devletin Gelecekteki Geliri</span>
+                        <span id="valState">%50</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill" id="barState" style="width: 50%; background-color: #475569;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sim-explanation" id="simFeedback"></div>
+
+            <div class="nav-actions">
+                <button class="btn btn-secondary" onclick="goToStep(1)">← Geri</button>
+                <button class="btn btn-primary" id="nextFromStep2" onclick="goToStep(3)" disabled>
+                    Sonraki Adım: Malikâne Sistemi →
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. ADIM: 1695 MALİKÂNE SİSTEMİNE GEÇİŞ -->
+        <section class="step-section" id="step3">
+            <span class="eyebrow">Adım 3 / 4 • Karşılaştırma</span>
+            <h2>1695 Malikâne Sistemine Geçiş</h2>
+            <p class="lead">
+                İltizam ile yeni kurulan Malikâne sistemini incelemek için kartlara dokunun. 
+                Vurgulu kavrama tıklayarak <span class="tooltip-trigger" onclick="toggleConceptBox()">mukataa</span> 
+                tanımını görebilirsiniz.
+            </p>
+
+            <div class="compare-grid">
+                <div class="compare-card" id="compIltizam" onclick="highlightCompare('iltizam')">
+                    <h3>
+                        İltizam Sistemi
+                        <span class="badge-old">Önceki Düzen</span>
+                    </h3>
+                    <ul class="compare-list">
+                        <li><strong>Süre:</strong> Kısa süreli (genellikle 1–3 yıl).</li>
+                        <li><strong>Temel Sorun:</strong> Mültezim peşin ödediği parayı kısa sürede çıkarmaya odaklanır.</li>
+                        <li><strong>Üreticiye Etkisi:</strong> Ağır vergi yükü halkın üretim kapasitesini daraltır.</li>
+                    </ul>
+                </div>
+
+                <div class="compare-card" id="compMalikane" onclick="highlightCompare('malikane')">
+                    <h3>
+                        Malikâne Sistemi
+                        <span class="badge-new">1695 Geçişi</span>
+                    </h3>
+                    <ul class="compare-list">
+                        <li><strong>Süre:</strong> <em>Kayd-ı hayat</em> (kurallara uydukça ömür boyu işletme hakkı).</li>
+                        <li><strong>İhale & Ödeme:</strong> İhalede yarışılan <strong>muaccele</strong> (başta ödenen peşin bedel) + <strong>mal</strong> (her yıl ödenen sabit vergi).</li>
+                        <li><strong>Beklenen Sonuç:</strong> Hazineye acil peşin gelir ve üreticinin korunmasıyla kaynağın gelişmesi.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="concept-box" id="mukataaBox">
+                <strong>Kavram Notu — Mukataa:</strong> Osmanlı maliyesinde devlete ait 
+                <em>belirli bir vergi gelir birimini</em> ifade eder. Malikâne sistemi, bu mukataaların 
+                belli koşullarla ömür boyu işletmeye verilmesi esasına dayanır.
+            </div>
+
+            <div class="practice-note">
+                <strong>Uygulamadaki İşleyiş:</strong> Malikâne sahibi öldüğünde vergi kaynağı miras olarak 
+                kalmaz, <strong>yeniden açık artırmaya çıkarılır</strong>. Ayrıca malikâne sahipleri 
+                kaynağı çoğu kez bizzat değil, <strong>vekil veya mültezim</strong> aracılığıyla yönetmiştir.
+            </div>
+
+            <div class="nav-actions">
+                <button class="btn btn-secondary" onclick="goToStep(2)">← Geri</button>
+                <button class="btn btn-primary" onclick="goToStep(4)">
+                    Sonraki Adım: Zinciri Tamamla →
+                </button>
+            </div>
+        </section>
+
+        <!-- 4. ADIM: NEDEN-SONUÇ ZİNCİRİ TAMAMLAMA -->
+        <section class="step-section" id="step4">
+            <span class="eyebrow">Adım 4 / 4 • Mini Etkinlik</span>
+            <h2>Neden-Sonuç Zincirini Tamamla</h2>
+            <p class="lead">
+                Kısa süreli iltizamdan malikâneye geçişin mantığını kurmak için aşağıdaki 
+                <strong>4 kutucuğa doğru sırayla tıklayın</strong> (sırayı değiştirmek için dolu kutuya tıklayabilirsiniz).
+            </p>
+
+            <!-- Hedef Yuvalar -->
+            <div class="chain-slots" id="chainSlots">
+                <div class="chain-slot" onclick="removeSlot(0)">
+                    <span class="chain-slot-num">1. Adım</span>
+                    <span class="slot-text">Boş</span>
+                </div>
+                <div class="chain-slot" onclick="removeSlot(1)">
+                    <span class="chain-slot-num">2. Adım</span>
+                    <span class="slot-text">Boş</span>
+                </div>
+                <div class="chain-slot" onclick="removeSlot(2)">
+                    <span class="chain-slot-num">3. Adım</span>
+                    <span class="slot-text">Boş</span>
+                </div>
+                <div class="chain-slot" onclick="removeSlot(3)">
+                    <span class="chain-slot-num">4. Adım</span>
+                    <span class="slot-text">Boş</span>
+                </div>
+            </div>
+
+            <!-- Karışık Seçenek Havuzu -->
+            <div class="chain-pool" id="chainPool"></div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn btn-primary" id="checkChainBtn" onclick="checkChain()" disabled>
+                    Zinciri Kontrol Et
+                </button>
+                <button class="btn btn-secondary" onclick="resetChain()">
+                    Sıfırla
+                </button>
+            </div>
+
+            <div class="chain-feedback" id="chainFeedback"></div>
+
+            <div class="nav-actions">
+                <button class="btn btn-secondary" onclick="goToStep(3)">← Geri</button>
+                <button class="btn btn-primary" id="finishModuleBtn" onclick="goToStep(5)" disabled>
+                    Modülü Tamamla ✓
+                </button>
+            </div>
+        </section>
+
+        <!-- 5. TAMAMLANDI EKRANI -->
+        <section class="step-section" id="step5">
+            <div class="finish-card">
+                <div class="finish-icon">✓</div>
+                <h2>Tebrikler, Modülü Tamamladınız!</h2>
+                <p class="lead">
+                    1695 yılında iltizam sisteminden malikâne sistemine geçişin temel mali ve idari 
+                    gerekçesini başarıyla çözümlediniz.
+                </p>
+
+                <div class="final-summary-list">
+                    <div><strong>1. Mali Kriz:</strong> Uzun savaşlar giderleri artırdı, bazı bölgelerin elden çıkması gelirleri azalttı.</div>
+                    <div><strong>2. İltizam Çıkmazı:</strong> Kısa süre (1–3 yıl) → ağır vergi baskısı → azalan üretim ve devlet geliri.</div>
+                    <div><strong>3. Malikâne Çözümü:</strong> <em>Muaccele</em> (peşin bedel) + <em>mal</em> (yıllık vergi) karşılığı <em>kayd-ı hayat</em> (ömür boyu) hak.</div>
+                    <div><strong>4. Uygulama:</strong> Ölüm halinde kaynak yeniden ihale edilir; sahipleri çoğu kez vekil veya mültezim kullanır.</div>
+                </div>
+
+                <button class="btn btn-secondary" onclick="restartAll()">
+                    Başa Dön
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* --- Uygulama Durumu (State) --- */
+        const state = {
+            currentStep: 0,
+            participantCode: '',
+            crisisOpened: { expense: false, income: false },
+            simDone: false,
+            correctOrder: [
+                'Kısa süre',
+                'Ağır vergi',
+                'Azalan üretim',
+                'Uzun süreli hak (Malikâne)'
+            ],
+            shuffledPool: [
+                'Azalan üretim',
+                'Uzun süreli hak (Malikâne)',
+                'Kısa süre',
+                'Ağır vergi'
+            ],
+            userChain: [null, null, null, null],
+            chainSolved: false
+        };
+
+        /* --- Giriş / Modül Başlatma --- */
+        function startModule() {
+            const input = document.getElementById('participantCode').value.trim();
+            state.participantCode = input ? `Kod: ${input}` : 'Anonim Katılımcı';
+            document.getElementById('participantDisplay').textContent = state.participantCode;
+            document.getElementById('topBar').classList.add('visible');
+            goToStep(1);
+        }
+
+        /* --- Adımlar Arası Geçiş --- */
+        function goToStep(stepNumber) {
+            state.currentStep = stepNumber;
+
+            // Tüm bölümleri gizle, sadece hedefi göster
+            document.querySelectorAll('.step-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(`step${stepNumber}`).classList.add('active');
+
+            // Üst ilerleme çubuğunu güncelle
+            const topBar = document.getElementById('topBar');
+            const progressFill = document.getElementById('progressFill');
+            const stepLabel = document.getElementById('stepLabel');
+
+            if (stepNumber === 0) {
+                topBar.classList.remove('visible');
+            } else {
+                topBar.classList.add('visible');
+                const clampedStep = Math.min(stepNumber, 4);
+                const percent = stepNumber === 5 ? 100 : (stepNumber / 4) * 100;
+                progressFill.style.width = `${percent}%`;
+                stepLabel.textContent = stepNumber === 5 ? 'Tamamlandı' : `Adım ${clampedStep} / 4`;
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            // Modüle başlandığında (Adım 1'de) eğer çalmıyorsa adim1.mp3 dosyasını başlat
+            if (stepNumber >= 1 && narrationState.autoPlay && !narrationState.isMuted) {
+                const audioEl = document.getElementById('presentationAudio');
+                if (audioEl && audioEl.paused) {
+                    audioEl.play().catch(err => {
+                        console.warn('adim1.mp3 otomatik oynatılamadı:', err);
+                    });
+                }
+            }
+        }
+
+        /* --- ADIM 1: Kriz Kartlarını Açma --- */
+        function openCrisisCard(type) {
+            if (type === 'expense') {
+                state.crisisOpened.expense = true;
+                document.getElementById('cardExpense').classList.add('opened');
+                document.getElementById('statusExpense').textContent = 'Açıldı';
+            } else if (type === 'income') {
+                state.crisisOpened.income = true;
+                document.getElementById('cardIncome').classList.add('opened');
+                document.getElementById('statusIncome').textContent = 'Açıldı';
+            }
+
+            if (state.crisisOpened.expense && state.crisisOpened.income) {
+                document.getElementById('crisisSummary').classList.add('visible');
+                document.getElementById('nextFromStep1').disabled = false;
+            }
+        }
+
+        /* --- ADIM 2: İltizam Simülasyonu --- */
+        function runSimulation(choice) {
+            const btnHarsh = document.getElementById('choiceHarsh');
+            const btnSupport = document.getElementById('choiceSupport');
+            const feedback = document.getElementById('simFeedback');
+
+            btnHarsh.classList.remove('selected', 'selected-good');
+            btnSupport.classList.remove('selected', 'selected-good');
+
+            if (choice === 'harsh') {
+                btnHarsh.classList.add('selected');
+                updateBar('Profit', 90, '#B45309');
+                updateBar('Prod', 22, '#991B1B');
+                updateBar('State', 28, '#991B1B');
+
+                feedback.className = 'sim-explanation visible warn';
+                feedback.innerHTML = '<strong>Kısa Vadeli Baskının Sonucu:</strong> Mültezim süresinin (1–3 yıl) kısalığı nedeniyle ağır vergi toplayarak kârını artırdı. Ancak bu baskı üreticinin gücünü tüketti, <strong>üretim kapasitesi daraldı</strong> ve uzun vadede devletin vergi geliri de düştü.';
+            } else {
+                btnSupport.classList.add('selected-good');
+                updateBar('Profit', 32, '#64748B');
+                updateBar('Prod', 86, '#15803D');
+                updateBar('State', 84, '#15803D');
+
+                feedback.className = 'sim-explanation visible info';
+                feedback.innerHTML = '<strong>Uzun Vadeli Denge:</strong> Üreticiyi desteklemek üretimi ve devletin gelecekteki gelirini korur. Ancak <strong>1–3 yıllık kısa sürede</strong> mültezim bu yatırımın karşılığını alamadığı için gerçekte bu yolu tercih etmemekteydi.';
+            }
+
+            state.simDone = true;
+            document.getElementById('nextFromStep2').disabled = false;
+        }
+
+        function updateBar(name, value, color) {
+            document.getElementById(`val${name}`).textContent = `%${value}`;
+            const bar = document.getElementById(`bar${name}`);
+            bar.style.width = `${value}%`;
+            bar.style.backgroundColor = color;
+        }
+
+        /* --- ADIM 3: Karşılaştırma ve Tooltip --- */
+        function highlightCompare(type) {
+            const ilt = document.getElementById('compIltizam');
+            const mal = document.getElementById('compMalikane');
+            ilt.classList.toggle('active-compare', type === 'iltizam');
+            mal.classList.toggle('active-compare', type === 'malikane');
+        }
+
+        function toggleConceptBox() {
+            const box = document.getElementById('mukataaBox');
+            box.classList.toggle('visible');
+        }
+
+        /* --- ADIM 4: Neden-Sonuç Zinciri Etkinliği --- */
+        function renderChainPool() {
+            const poolEl = document.getElementById('chainPool');
+            poolEl.innerHTML = '';
+
+            state.shuffledPool.forEach((item, index) => {
+                const isUsed = state.userChain.includes(item);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `pool-item${isUsed ? ' used' : ''}`;
+                btn.textContent = item;
+                btn.disabled = isUsed || state.chainSolved;
+                btn.onclick = () => selectPoolItem(item);
+                poolEl.appendChild(btn);
+            });
+        }
+
+        function renderSlots() {
+            const slotEls = document.querySelectorAll('#chainSlots .chain-slot');
+            let filledCount = 0;
+
+            slotEls.forEach((slotEl, i) => {
+                const val = state.userChain[i];
+                const textEl = slotEl.querySelector('.slot-text');
+                slotEl.classList.remove('filled', 'correct');
+
+                if (val) {
+                    filledCount++;
+                    textEl.textContent = val;
+                    slotEl.classList.add(state.chainSolved ? 'correct' : 'filled');
+                } else {
+                    textEl.textContent = 'Boş';
+                }
+            });
+
+            document.getElementById('checkChainBtn').disabled = filledCount < 4 || state.chainSolved;
+        }
+
+        function selectPoolItem(item) {
+            const emptyIndex = state.userChain.indexOf(null);
+            if (emptyIndex === -1) return;
+            state.userChain[emptyIndex] = item;
+            hideChainFeedback();
+            renderSlots();
+            renderChainPool();
+        }
+
+        function removeSlot(index) {
+            if (state.chainSolved || state.userChain[index] === null) return;
+            state.userChain[index] = null;
+            hideChainFeedback();
+            renderSlots();
+            renderChainPool();
+        }
+
+        function resetChain() {
+            state.userChain = [null, null, null, null];
+            state.chainSolved = false;
+            document.getElementById('finishModuleBtn').disabled = true;
+            hideChainFeedback();
+            renderSlots();
+            renderChainPool();
+        }
+
+        function hideChainFeedback() {
+            const fb = document.getElementById('chainFeedback');
+            fb.className = 'chain-feedback';
+            fb.innerHTML = '';
+        }
+
+        function checkChain() {
+            const isCorrect = state.userChain.every((val, idx) => val === state.correctOrder[idx]);
+            const fb = document.getElementById('chainFeedback');
+
+            if (isCorrect) {
+                state.chainSolved = true;
+                fb.className = 'chain-feedback visible success';
+                fb.innerHTML = '<strong>Doğru Zincir!</strong> Kısa süre → Ağır vergi → Azalan üretim → Uzun süreli hak (Malikâne). 1695 dönüşümünün temel mantığını eksiksiz kurdunuz.';
+                document.getElementById('finishModuleBtn').disabled = false;
+                renderSlots();
+                renderChainPool();
+            } else {
+                fb.className = 'chain-feedback visible error';
+                fb.innerHTML = '<strong>Sıralama tam olmadı.</strong> Bir kutucuğa tıklayarak çıkarıp yeniden dene: İlk aşamada iltizamın süresini düşünerek başlayabilirsin.';
+            }
+        }
+
+        /* --- Tüm Modülü Sıfırlama --- */
+        function restartAll() {
+            stopNarration();
+            state.crisisOpened = { expense: false, income: false };
+            state.simDone = false;
+            document.getElementById('cardExpense').classList.remove('opened');
+            document.getElementById('cardIncome').classList.remove('opened');
+            document.getElementById('statusExpense').textContent = 'Tıkla';
+            document.getElementById('statusIncome').textContent = 'Tıkla';
+            document.getElementById('crisisSummary').classList.remove('visible');
+            document.getElementById('nextFromStep1').disabled = true;
+
+            document.getElementById('choiceHarsh').classList.remove('selected', 'selected-good');
+            document.getElementById('choiceSupport').classList.remove('selected', 'selected-good');
+            updateBar('Profit', 50, '#B45309');
+            updateBar('Prod', 50, '#1E293B');
+            updateBar('State', 50, '#475569');
+            document.getElementById('simFeedback').className = 'sim-explanation';
+            document.getElementById('nextFromStep2').disabled = true;
+
+            resetChain();
+            goToStep(0);
+        }
+
+        // İlk yüklemede mini etkinlik havuzunu oluştur
+        renderChainPool();
+        renderSlots();
+
+        /* --- Tek Ses Dosyası Kontrolü (adim1.mp3) --- */
+        const narrationState = {
+            isSpeaking: false,
+            isPaused: false,
+            isMuted: false,
+            autoPlay: true
+        };
+
+        function initNarration() {
+            const audioEl = document.getElementById('presentationAudio');
+            const noteEl = document.getElementById('audioNote');
+            if (!audioEl) return;
+
+            audioEl.loop = false;
+
+            audioEl.addEventListener('play', () => {
+                narrationState.isSpeaking = true;
+                narrationState.isPaused = false;
+                updateAudioUI();
+            });
+
+            audioEl.addEventListener('pause', () => {
+                if (audioEl.currentTime > 0 && !audioEl.ended) {
+                    narrationState.isPaused = true;
+                    narrationState.isSpeaking = true;
+                } else {
+                    narrationState.isPaused = false;
+                    narrationState.isSpeaking = false;
+                }
+                updateAudioUI();
+            });
+
+            audioEl.addEventListener('ended', () => {
+                narrationState.isSpeaking = false;
+                narrationState.isPaused = false;
+                updateAudioUI();
+            });
+
+            audioEl.addEventListener('error', () => {
+                if (noteEl) {
+                    noteEl.textContent = "adim1.mp3 dosyası bulunamadı. Lütfen ses dosyasını bu HTML dosyasıyla aynı klasöre koyun.";
+                    noteEl.classList.add('visible');
+                }
+            });
+
+            updateAudioUI();
+        }
+
+        function togglePlayPause() {
+            const audioEl = document.getElementById('presentationAudio');
+            if (!audioEl) return;
+
+            if (narrationState.isMuted) {
+                narrationState.isMuted = false;
+                audioEl.muted = false;
+            }
+
+            if (!audioEl.paused) {
+                audioEl.pause();
+            } else {
+                audioEl.play().catch(err => console.warn('Ses oynatılamadı:', err));
+            }
+        }
+
+        function replayNarration() {
+            const audioEl = document.getElementById('presentationAudio');
+            if (!audioEl) return;
+
+            if (narrationState.isMuted) {
+                narrationState.isMuted = false;
+                audioEl.muted = false;
+            }
+
+            audioEl.currentTime = 0;
+            audioEl.play().catch(err => console.warn('Ses oynatılamadı:', err));
+        }
+
+        function stopNarration() {
+            const audioEl = document.getElementById('presentationAudio');
+            if (!audioEl) return;
+            audioEl.pause();
+            audioEl.currentTime = 0;
+            narrationState.isSpeaking = false;
+            narrationState.isPaused = false;
+            updateAudioUI();
+        }
+
+        function toggleMute() {
+            const audioEl = document.getElementById('presentationAudio');
+            narrationState.isMuted = !narrationState.isMuted;
+            if (audioEl) {
+                audioEl.muted = narrationState.isMuted;
+            }
+            updateAudioUI();
+        }
+
+        function toggleAutoPlay() {
+            narrationState.autoPlay = !narrationState.autoPlay;
+            updateAudioUI();
+        }
+
+        function updateAudioUI() {
+            const audioBar = document.getElementById('audioBar');
+            const btnPlayPause = document.getElementById('btnPlayPause');
+            const btnMute = document.getElementById('btnMute');
+            const btnAutoPlay = document.getElementById('btnAutoPlay');
+
+            const isPlayingNow = narrationState.isSpeaking && !narrationState.isPaused;
+            audioBar.classList.toggle('speaking', isPlayingNow);
+
+            btnPlayPause.textContent = isPlayingNow ? '⏸ Duraklat' : (narrationState.isPaused ? '▶ Devam Et' : '▶ Dinle');
+            btnMute.textContent = narrationState.isMuted ? '🔇 Sessiz' : '🔊 Ses Açık';
+            btnMute.classList.toggle('active-toggle', narrationState.isMuted);
+
+            btnAutoPlay.textContent = narrationState.autoPlay ? 'Otomatik Oku: Açık' : 'Otomatik Oku: Kapalı';
+            btnAutoPlay.classList.toggle('active-toggle', narrationState.autoPlay);
+        }
+
+        window.addEventListener('beforeunload', stopNarration);
+        initNarration();
+    </script>
+</body>
+</html>
